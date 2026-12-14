@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Reminders & Alerts — SubPulse{% endblock %}
+{% block page_heading %}Automated Payment Reminders{% endblock %}
+{% block page_subheading %}7-day, 3-day, 1-day, due-today, and overdue alerts powered by APScheduler{% endblock %}
+
+{% block content %}
+<div class="sp-card p-3 p-md-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('reminders.list_reminders') }}" class="btn btn-sm rounded-pill {% if not filter_type and show_only == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">All</a>
+      <a href="{{ url_for('reminders.list_reminders', state='unread') }}" class="btn btn-sm rounded-pill {% if show_only == 'unread' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Unread ({{ unread_count }})</a>
+      <a href="{{ url_for('reminders.list_reminders', type='overdue') }}" class="btn btn-sm rounded-pill {% if filter_type == 'overdue' %}btn-danger{% else %}btn-outline-danger{% endif %}">Overdue</a>
+      <a href="{{ url_for('reminders.list_reminders', type='due_today') }}" class="btn btn-sm rounded-pill {% if filter_type == 'due_today' %}btn-danger{% else %}btn-outline-danger{% endif %}">Due Today</a>
+      <a href="{{ url_for('reminders.list_reminders', type='1_day') }}" class="btn btn-sm rounded-pill {% if filter_type == '1_day' %}btn-warning{% else %}btn-outline-warning{% endif %}">1-Day</a>
+      <a href="{{ url_for('reminders.list_reminders', type='3_day') }}" class="btn btn-sm rounded-pill {% if filter_type == '3_day' %}btn-warning{% else %}btn-outline-warning{% endif %}">3-Day</a>
+      <a href="{{ url_for('reminders.list_reminders', type='7_day') }}" class="btn btn-sm rounded-pill {% if filter_type == '7_day' %}btn-info{% else %}btn-outline-info{% endif %}">7-Day</a>
+    </div>
+    <div class="d-flex gap-2">
+      <form method="POST" action="{{ url_for('reminders.refresh_reminders') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill">
+          <i class="bi bi-arrow-clockwise me-1"></i>Run Reminder Check
+        </button>
+      </form>
+      {% if unread_count > 0 %}
+      <form method="POST" action="{{ url_for('reminders.mark_all_read') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-success btn-sm rounded-pill">
+          <i class="bi bi-check2-all me-1"></i>Mark All Read
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if reminders %}
+  <div class="d-flex flex-column gap-3">
+    {% for rem in reminders %}
+      <div class="sp-card p-3 p-md-4 border-start border-4 border-{{ rem.severity_class }} {% if rem.is_read %}opacity-75{% endif %}">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-soft-{{ rem.severity_class }}">{{ rem.reminder_type.replace('_', ' ')|title }}</span>
+              {% if not rem.is_read %}
+                <span class="badge bg-primary">New</span>
+              {% else %}
+                <span class="badge bg-soft-secondary">Read</span>
+              {% endif %}
+              <small class="text-muted">Due {{ rem.due_date.strftime('%d %b %Y') }}</small>
+            </div>
+            <h6 class="fw-bold mb-1">{{ rem.title }}</h6>
+            <p class="text-muted mb-0 small">{{ rem.message }}</p>
+          </div>
+          <div class="d-flex gap-2">
+            {% if rem.subscription and rem.subscription.status == 'Active' %}
+              <form method="POST" action="{{ url_for('payments.mark_subscription_paid', sub_id=rem.subscription.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-success btn-sm rounded-pill">Mark Paid</button>
+              </form>
+            {% endif %}
+            {% if not rem.is_read %}
+              <form method="POST" action="{{ url_for('reminders.mark_read', reminder_id=rem.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-secondary btn-sm rounded-pill">Dismiss</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="sp-card p-5 text-center">
+    <i class="bi bi-bell-slash fs-1 text-muted d-block mb-2"></i>
+    <h5 class="fw-bold">No Reminders Here</h5>
+    <p class="text-muted mb-0">Click "Run Reminder Check" to scan upcoming renewals.</p>
+  </div>
+{% endif %}
+{% endblock %}

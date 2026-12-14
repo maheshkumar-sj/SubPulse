@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}Expense Analytics & Insights — SubPulse{% endblock %}
+{% block page_heading %}Expense Analytics & Financial Insights{% endblock %}
+{% block page_subheading %}Interactive Chart.js visualizations, waste detection & renewal calendar{% endblock %}
+
+{% block content %}
+{% set curr = current_user.currency_symbol %}
+
+<!-- Interactive Filters -->
+<div class="sp-card p-3 p-md-4 mb-4">
+  <form id="analyticsFilterForm" class="row g-3 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Filter by Category</label>
+      <select class="form-select" id="filterCategory" name="category_id">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat.id }}">{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">From Date (Payments)</label>
+      <input type="date" class="form-control" id="filterStartDate" name="start_date">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">To Date (Payments)</label>
+      <input type="date" class="form-control" id="filterEndDate" name="end_date">
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary flex-fill">Apply</button>
+      <button type="button" id="resetAnalyticsFilter" class="btn btn-outline-secondary">Reset</button>
+    </div>
+  </form>
+</div>
+
+<!-- 5 Chart.js Visualizations + Payment Calendar -->
+<div id="analyticsChartsContainer" class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="sp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">1. Monthly Subscription Expense (Paid vs Commitment)</h6>
+      <div style="height: 280px;"><canvas id="monthlyExpenseChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="sp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">2. Yearly Cumulative Spending Projection</h6>
+      <div style="height: 280px;"><canvas id="yearlySpendingChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="sp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">3. Category-wise Expense Share</h6>
+      <div style="height: 280px;"><canvas id="categoryPieChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="sp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">4. Subscription Cost Comparison (Monthly Equivalent)</h6>
+      <div style="height: 280px;"><canvas id="costComparisonChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="sp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">5. Payment History Breakdown</h6>
+      <div style="height: 260px;"><canvas id="paymentHistoryChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="sp-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">6. Upcoming Payment Calendar (Next 45 Days)</h6>
+        <span class="badge bg-soft-primary">{{ calendar_events|length }} due</span>
+      </div>
+      {% if calendar_events %}
+        <div class="d-flex flex-column gap-2" style="max-height: 260px; overflow-y: auto;">
+          {% for ev in calendar_events %}
+            <div class="calendar-tile d-flex justify-content-between align-items-center">
+              <div class="d-flex align-items-center gap-3">
+                <div class="text-center px-2 py-1 rounded bg-soft-primary" style="min-width: 50px;">
+                  <div class="fw-bold lh-1">{{ ev.day }}</div>
+                  <small style="font-size: 0.7rem;">{{ ev.weekday }}</small>
+                </div>
+                <div>
+                  <div class="fw-semibold small">{{ ev.service_name }}</div>
+                  <small class="text-muted">{{ ev.month }} · {{ ev.category }}</small>
+                </div>
+              </div>
+              <div class="text-end">
+                <div class="fw-bold small">{{ curr }}{{ "{:,.2f}".format(ev.amount) }}</div>
+                <span class="badge bg-soft-{{ ev.badge.class }}" style="font-size: 0.7rem;">{{ ev.badge.label }}</span>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">No renewals scheduled in the next 45 days.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Subscription Insights & Potential Savings Simulator -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="sp-card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-lightbulb text-warning me-2"></i>Spending Insights & Optimization</h6>
+
+      <div class="p-3 rounded-3 mb-3" style="background: var(--sp-surface-alt);">
+        <div class="small text-muted">Month-over-Month Paid Comparison</div>
+        <div class="d-flex justify-content-between align-items-center mt-1">
+          <span>This month: <strong>{{ curr }}{{ "{:,.2f}".format(insights.current_month_paid) }}</strong></span>
+          <span>Last month: <strong>{{ curr }}{{ "{:,.2f}".format(insights.prev_month_paid) }}</strong></span>
+          <span class="badge {% if insights.mom_delta <= 0 %}bg-soft-success{% else %}bg-soft-warning{% endif %}">
+            {% if insights.mom_delta >= 0 %}+{% endif %}{{ curr }}{{ "{:,.2f}".format(insights.mom_delta) }} ({{ insights.mom_pct }}%)
+          </span>
+        </div>
+      </div>
+
+      <h6 class="small fw-bold text-uppercase text-muted mt-3">Unused / Rarely Used Subscriptions</h6>
+      {% if insights.unused_subs %}
+        <ul class="list-group list-group-flush mb-3">
+          {% for s in insights.unused_subs %}
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <div>
+                <span class="fw-semibold">{{ s.service_name }}</span>
+                <span class="badge bg-soft-warning ms-1">{{ s.usage_frequency }}</span>
+              </div>
+              <span class="fw-semibold text-danger">{{ curr }}{{ "{:,.2f}".format(s.monthly_cost) }}/mo</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="small text-muted">Great! All active subscriptions are actively used.</p>
+      {% endif %}
+
+      <h6 class="small fw-bold text-uppercase text-muted mt-3">Duplicate Category Services</h6>
+      {% if insights.duplicate_groups %}
+        {% for grp in insights.duplicate_groups %}
+          <div class="p-2 rounded border mb-2 small">
+            <strong>{{ grp.category }}</strong> ({{ grp.count }} active):
+            {% for gs in grp.subscriptions %}{{ gs.service_name }}{% if not loop.last %}, {% endif %}{% endfor %}
+            — <span class="text-success fw-semibold">Save up to {{ curr }}{{ "{:,.2f}".format(grp.potential_savings_monthly) }}/mo</span>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="small text-muted mb-0">No overlapping subscriptions found in the same category.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sp-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0"><i class="bi bi-piggy-bank text-success me-2"></i>Potential Savings Simulator</h6>
+        <span class="badge bg-soft-secondary" id="simSelectedCount">0 selected</span>
+      </div>
+      <p class="small text-muted">Select subscriptions you are considering pausing or cancelling to preview potential savings (no subscriptions are altered automatically).</p>
+
+      <div class="row g-2 mb-3">
+        <div class="col-6">
+          <div class="p-3 rounded-3" style="background: var(--sp-surface-alt);">
+            <small class="text-muted d-block">Monthly Savings</small>
+            <div class="fs-4 fw-bold text-success" id="simSavingsMonthly" data-currency="{{ curr }}">{{ curr }}0.00</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="p-3 rounded-3" style="background: var(--sp-surface-alt);">
+            <small class="text-muted d-block">Annual Savings</small>
+            <div class="fs-4 fw-bold text-primary" id="simSavingsYearly">{{ curr }}0.00</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="max-height: 240px; overflow-y: auto;">
+        {% for item in insights.annual_breakdown %}
+          <label class="d-flex justify-content-between align-items-center py-2 border-bottom" style="cursor:pointer;">
+            <span class="d-flex align-items-center gap-2">
+              <input class="form-check-input savings-sim-check" type="checkbox"
+                     data-monthly="{{ item.monthly_cost }}"
+                     data-yearly="{{ item.yearly_cost }}"
+                     {% if item.usage_frequency in ('Unused','Rarely') %}checked{% endif %}>
+              <span class="fw-medium small">{{ item.service_name }}</span>
+              <span class="badge bg-soft-secondary" style="font-size:0.68rem;">{{ item.usage_frequency }}</span>
+            </span>
+            <span class="small fw-semibold">{{ curr }}{{ "{:,.2f}".format(item.yearly_cost) }}/yr</span>
+          </label>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Upcoming Payments — SubPulse{% endblock %}
+{% block page_heading %}Upcoming Payments{% endblock %}
+{% block page_subheading %}Stay ahead of due dates and mark renewals paid in one click{% endblock %}
+
+{% block content %}
+{% set curr = current_user.currency_symbol %}
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="sp-card kpi-card">
+      <div class="kpi-label">Overdue Bills</div>
+      <div class="kpi-value text-danger mt-1">{{ overdue|length }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="sp-card kpi-card">
+      <div class="kpi-label">Due Within 7 Days</div>
+      <div class="kpi-value text-warning mt-1">{{ due_7_days|length }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="sp-card kpi-card">
+      <div class="kpi-label">Total Due (Next 30 Days)</div>
+      <div class="kpi-value text-primary mt-1">{{ curr }}{{ "{:,.2f}".format(total_next_30) }}</div>
+    </div>
+  </div>
+</div>
+
+{% macro render_bucket(title, badge_cls, subs) %}
+<div class="sp-card p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold mb-0">{{ title }}</h6>
+    <span class="badge bg-soft-{{ badge_cls }} rounded-pill px-3">{{ subs|length }} subscription(s)</span>
+  </div>
+  {% if subs %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Service</th>
+            <th>Category</th>
+            <th>Frequency</th>
+            <th>Due Date</th>
+            <th>Method</th>
+            <th>Amount</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sub in subs %}
+            <tr>
+              <td class="fw-semibold">{{ sub.service_name }}</td>
+              <td>{{ sub.category.name }}</td>
+              <td>{{ sub.billing_frequency }}</td>
+              <td>
+                {{ sub.next_payment_date.strftime('%d %b %Y') }}
+                <span class="badge bg-soft-{{ sub.due_badge.class }} ms-1">{{ sub.due_badge.label }}</span>
+              </td>
+              <td>{{ sub.payment_method }}</td>
+              <td class="fw-bold">{{ curr }}{{ "{:,.2f}".format(sub.amount) }}</td>
+              <td class="text-end">
+                <form method="POST" action="{{ url_for('payments.mark_subscription_paid', sub_id=sub.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-success btn-sm rounded-pill px-3">
+                    <i class="bi bi-check2-circle me-1"></i>Mark Paid & Renew
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted mb-0 small">No renewals in this window.</p>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{{ render_bucket("Overdue Payments", "danger", overdue) }}
+{{ render_bucket("Due Within 7 Days", "warning", due_7_days) }}
+{{ render_bucket("Due in 8–30 Days", "info", due_30_days) }}
+{{ render_bucket("Scheduled Later (> 30 Days)", "secondary", later) }}
+{% endblock %}

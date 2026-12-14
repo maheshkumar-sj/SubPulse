@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ sub.service_name }} — SubPulse{% endblock %}
+{% block page_heading %}Edit Subscription{% endblock %}
+{% block page_subheading %}Update billing details, usage tracking, or status for {{ sub.service_name }}{% endblock %}
+
+{% block content %}
+{% set curr = current_user.currency_symbol %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="sp-card p-4">
+      <form method="POST" action="{{ url_for('subscriptions.edit_subscription', sub_id=sub.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-medium">Service Name *</label>
+            <input type="text" class="form-control" name="service_name" value="{{ sub.service_name }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-medium">Category *</label>
+            <select class="form-select" name="category_id" required>
+              {% for cat in categories %}
+                <option value="{{ cat.id }}" {% if sub.category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Amount ({{ curr }}) *</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="subAmountInput" data-currency="{{ curr }}" name="amount" value="{{ sub.amount }}" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Billing Frequency *</label>
+            <select class="form-select" id="subFrequencySelect" name="billing_frequency" required>
+              {% for fr in frequencies %}
+                <option value="{{ fr }}" {% if sub.billing_frequency == fr %}selected{% endif %}>{{ fr }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Payment Method</label>
+            <select class="form-select" name="payment_method">
+              {% for pm in payment_methods %}
+                <option value="{{ pm }}" {% if sub.payment_method == pm %}selected{% endif %}>{{ pm }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Start Date</label>
+            <input type="date" class="form-control" name="start_date" value="{{ sub.start_date.isoformat() }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Next Payment Date</label>
+            <input type="date" class="form-control" name="next_payment_date" value="{{ sub.next_payment_date.isoformat() }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Status</label>
+            <select class="form-select" name="status">
+              {% for st in statuses %}
+                <option value="{{ st }}" {% if sub.status == st %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Usage Frequency</label>
+            <select class="form-select" name="usage_frequency">
+              {% for u in usage_levels %}
+                <option value="{{ u }}" {% if sub.usage_frequency == u %}selected{% endif %}>{{ u }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Last Used Date</label>
+            <input type="date" class="form-control" name="last_used_date" value="{{ sub.last_used_date.isoformat() if sub.last_used_date else '' }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Logo Icon / URL</label>
+            <input type="text" class="form-control" name="service_logo" value="{{ sub.service_logo or '' }}">
+          </div>
+
+          <div class="col-12">
+            <label class="form-label fw-medium">Notes</label>
+            <textarea class="form-control" name="notes" rows="2">{{ sub.notes or '' }}</textarea>
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary rounded-pill px-4">Save Changes</button>
+          <a href="{{ url_for('subscriptions.list_subscriptions') }}" class="btn btn-outline-secondary rounded-pill px-4">Back</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="sp-card p-4 mb-3">
+      <h6 class="fw-bold mb-3">Updated Cost Projection</h6>
+      <div class="p-3 rounded-3 mb-2" style="background: var(--sp-surface-alt);">
+        <small class="text-muted d-block">Monthly Equivalent</small>
+        <div class="fs-3 fw-bold text-primary" id="previewMonthlyCost">{{ curr }}{{ "{:,.2f}".format(sub.monthly_cost) }}</div>
+      </div>
+      <div class="p-3 rounded-3" style="background: var(--sp-surface-alt);">
+        <small class="text-muted d-block">Yearly Equivalent</small>
+        <div class="fs-3 fw-bold text-success" id="previewYearlyCost">{{ curr }}{{ "{:,.2f}".format(sub.yearly_cost) }}</div>
+      </div>
+    </div>
+
+    <div class="sp-card p-4">
+      <h6 class="fw-bold mb-2">Previous Payment</h6>
+      <p class="text-muted mb-0">
+        {% if sub.previous_payment_date %}
+          Last paid on <strong>{{ sub.previous_payment_date.strftime('%d %b %Y') }}</strong>
+        {% else %}
+          No previous payment recorded yet.
+        {% endif %}
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

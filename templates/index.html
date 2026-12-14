@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}SubPulse — Smart Subscription & Recurring Payment Tracker{% endblock %}
+
+{% block public_content %}
+<section class="hero-section">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="badge bg-soft-primary px-3 py-2 rounded-pill mb-3 fw-semibold">
+          <i class="bi bi-sparkles me-1"></i> Personal Finance & Recurring Spend Intelligence
+        </span>
+        <h1 class="display-4 fw-bold mb-3">
+          Take Complete Control of Your <span class="gradient-text">Subscriptions</span> & Renewals.
+        </h1>
+        <p class="lead text-muted mb-4">
+          Track every recurring payment, calculate monthly and annual commitments automatically, catch unused services early, and never miss a renewal deadline again.
+        </p>
+        <div class="d-flex flex-wrap gap-3 mb-4">
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg rounded-pill px-4 shadow-sm">
+            Create Free Account <i class="bi bi-arrow-right ms-1"></i>
+          </a>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-outline-secondary btn-lg rounded-pill px-4">
+            Sign In to Demo
+          </a>
+        </div>
+        <div class="p-3 sp-card d-inline-block">
+          <div class="small fw-semibold mb-1"><i class="bi bi-key me-1 text-primary"></i> Quick Demo Accounts</div>
+          <div class="small text-muted">
+            User: <code>user@subpulse.local</code> / <code>User@123</code> &nbsp;|&nbsp;
+            Admin: <code>admin@subpulse.local</code> / <code>Admin@123</code>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="sp-card p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <div class="kpi-label">Projected Monthly Spend</div>
+              <div class="fs-2 fw-bold">₹4,361.50</div>
+            </div>
+            <span class="badge bg-soft-success px-3 py-2 rounded-pill">15 Active Plans</span>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <div class="p-3 rounded-3" style="background: var(--sp-surface-alt);">
+                <small class="text-muted d-block">Annual Run-Rate</small>
+                <span class="fw-bold fs-5">₹52,338</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3" style="background: var(--sp-surface-alt);">
+                <small class="text-muted d-block">Savings Opportunity</small>
+                <span class="fw-bold fs-5 text-success">₹2,198/mo</span>
+              </div>
+            </div>
+          </div>
+          <div class="border-top pt-3">
+            <div class="d-flex justify-content-between align-items-center py-2">
+              <span class="fw-medium"><i class="bi bi-film text-primary me-2"></i>Netflix Ultra HD</span>
+              <span class="badge bg-soft-danger">Due Today · ₹649</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center py-2">
+              <span class="fw-medium"><i class="bi bi-youtube text-danger me-2"></i>YouTube Premium</span>
+              <span class="badge bg-soft-warning">In 1 day · ₹149</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center py-2">
+              <span class="fw-medium"><i class="bi bi-spotify text-success me-2"></i>Spotify Individual</span>
+              <span class="badge bg-soft-info">In 2 days · ₹119</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="py-5">
+  <div class="container">
+    <div class="text-center mb-5">
+      <h2 class="fw-bold">Built Like a Modern SaaS Financial Hub</h2>
+      <p class="text-muted">Everything you need to audit recurring expenses, stay ahead of renewals, and export clean reports.</p>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="sp-card sp-card-hover p-4 h-100">
+          <div class="kpi-icon bg-soft-primary mb-3"><i class="bi bi-calculator"></i></div>
+          <h5 class="fw-bold">Auto-Normalized Billing</h5>
+          <p class="text-muted mb-0">Supports Daily, Weekly, Monthly, Quarterly, Half-yearly, and Yearly frequencies with exact monthly & annual normalization.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="sp-card sp-card-hover p-4 h-100">
+          <div class="kpi-icon bg-soft-warning mb-3"><i class="bi bi-bell-fill"></i></div>
+          <h5 class="fw-bold">Smart Advance Reminders</h5>
+          <p class="text-muted mb-0">Automated APScheduler engine triggers 7-day, 3-day, 1-day, due-today, and overdue alerts right in your workspace.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="sp-card sp-card-hover p-4 h-100">
+          <div class="kpi-icon bg-soft-success mb-3"><i class="bi bi-lightbulb"></i></div>
+          <h5 class="fw-bold">Waste & Duplicate Detection</h5>
+          <p class="text-muted mb-0">Flags unused plans, duplicate category subscriptions, and calculates instant savings before your next billing cycle.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="sp-card sp-card-hover p-4 h-100">
+          <div class="kpi-icon bg-soft-info mb-3"><i class="bi bi-bar-chart-line"></i></div>
+          <h5 class="fw-bold">Interactive Chart.js Analytics</h5>
+          <p class="text-muted mb-0">Filterable monthly, yearly, category, cost-comparison, and payment status visualizations plus a 45-day renewal calendar.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="sp-card sp-card-hover p-4 h-100">
+          <div class="kpi-icon bg-soft-danger mb-3"><i class="bi bi-file-earmark-pdf"></i></div>
+          <h5 class="fw-bold">One-Click CSV & PDF Reports</h5>
+          <p class="text-muted mb-0">Generate formatted PDF expense statements via ReportLab and clean CSV exports powered by Pandas.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="sp-card sp-card-hover p-4 h-100">
+          <div class="kpi-icon bg-soft-secondary mb-3"><i class="bi bi-shield-check"></i></div>
+          <h5 class="fw-bold">Secure Multi-User Isolation</h5>
+          <p class="text-muted mb-0">Werkzeug password hashing, CSRF protection, strict per-user data scoping, and dedicated Admin analytics console.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="py-4 border-top mt-5">
+  <div class="container text-center text-muted small">
+    &copy; {{ current_year }} SubPulse — Subscription and Recurring Payment Tracker · MCA Advanced Mini Project
+  </div>
+</footer>
+{% endblock %}

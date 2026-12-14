@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}My Subscriptions — SubPulse{% endblock %}
+{% block page_heading %}My Subscriptions{% endblock %}
+{% block page_subheading %}Search, filter, and manage all your recurring plans{% endblock %}
+
+{% block content %}
+{% set curr = current_user.currency_symbol %}
+
+<!-- Top Summary & Filter Bar -->
+<div class="sp-card p-3 p-md-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div class="d-flex flex-wrap gap-3 align-items-center">
+      <span class="badge bg-soft-primary px-3 py-2 rounded-pill">Active: {{ metrics.active_count }}</span>
+      <span class="badge bg-soft-success px-3 py-2 rounded-pill">Monthly: {{ curr }}{{ "{:,.2f}".format(metrics.total_monthly) }}</span>
+      <span class="badge bg-soft-info px-3 py-2 rounded-pill">Yearly: {{ curr }}{{ "{:,.2f}".format(metrics.total_yearly) }}</span>
+    </div>
+    <a href="{{ url_for('subscriptions.add_subscription') }}" class="btn btn-primary rounded-pill px-4">
+      <i class="bi bi-plus-lg me-1"></i> Add Subscription
+    </a>
+  </div>
+
+  <form method="GET" action="{{ url_for('subscriptions.list_subscriptions') }}" class="row g-2">
+    <div class="col-md-4">
+      <input type="text" class="form-control" name="search" value="{{ filters.search }}" placeholder="Search by service name (e.g. Netflix)...">
+    </div>
+    <div class="col-md-3">
+      <select class="form-select" name="category_id">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if filters.category_id == cat.id|string %}selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select class="form-select" name="status">
+        <option value="">All Statuses</option>
+        {% for st in statuses %}
+          <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select class="form-select" name="frequency">
+        <option value="">All Frequencies</option>
+        {% for fr in frequencies %}
+          <option value="{{ fr }}" {% if filters.frequency == fr %}selected{% endif %}>{{ fr }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-1 d-grid">
+      <button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel"></i></button>
+    </div>
+  </form>
+</div>
+
+<!-- Subscription Cards Grid -->
+{% if subscriptions %}
+  <div class="row g-3">
+    {% for sub in subscriptions %}
+      <div class="col-md-6 col-xl-4">
+        <div class="sp-card sp-card-hover p-4 h-100 d-flex flex-column">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div class="d-flex align-items-center gap-3">
+              <div class="service-avatar" style="background: {{ sub.category.color }}1a; color: {{ sub.category.color }};">
+                {% if sub.service_logo and sub.service_logo.startswith('http') %}
+                  <img src="{{ sub.service_logo }}" alt="{{ sub.service_name }}" class="rounded" width="34" height="34">
+                {% else %}
+                  <i class="bi {{ sub.service_logo or sub.category.icon or 'bi-app-indicator' }}"></i>
+                {% endif %}
+              </div>
+              <div>
+                <h6 class="fw-bold mb-0">{{ sub.service_name }}</h6>
+                <small class="text-muted">{{ sub.category.name }} · {{ sub.payment_method }}</small>
+              </div>
+            </div>
+            {% set status_cls = 'success' if sub.status == 'Active' else ('warning' if sub.status == 'Paused' else 'secondary') %}
+            <span class="badge bg-soft-{{ status_cls }}">{{ sub.status }}</span>
+          </div>
+
+          <div class="p-3 rounded-3 mb-3" style="background: var(--sp-surface-alt);">
+            <div class="d-flex justify-content-between align-items-baseline">
+              <div>
+                <span class="fs-4 fw-bold">{{ curr }}{{ "{:,.2f}".format(sub.amount) }}</span>
+                <span class="text-muted small">/ {{ sub.billing_frequency }}</span>
+              </div>
+              <span class="badge bg-soft-{{ sub.due_badge.class }}">{{ sub.due_badge.label }}</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted mt-2">
+              <span>Monthly eq: <strong>{{ curr }}{{ "{:,.2f}".format(sub.monthly_cost) }}</strong></span>
+              <span>Yearly eq: <strong>{{ curr }}{{ "{:,.2f}".format(sub.yearly_cost) }}</strong></span>
+            </div>
+          </div>
+
+          <div class="small text-muted mb-3">
+            <div><i class="bi bi-calendar-event me-1"></i> Next due: <strong>{{ sub.next_payment_date.strftime('%d %b %Y') }}</strong></div>
+            <div>
+              <i class="bi bi-activity me-1"></i> Usage:
+              <span class="fw-semibold {% if sub.usage_frequency in ('Unused','Rarely') %}text-warning{% endif %}">{{ sub.usage_frequency }}</span>
+              {% if sub.last_used_date %}· Last used {{ sub.last_used_date.strftime('%d %b %Y') }}{% endif %}
+            </div>
+            {% if sub.notes %}
+              <div class="mt-1 text-truncate" title="{{ sub.notes }}"><i class="bi bi-sticky me-1"></i> {{ sub.notes }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mt-auto pt-3 border-top d-flex flex-wrap gap-2 justify-content-between">
+            <div class="d-flex gap-1">
+              {% if sub.status == 'Active' %}
+                <form method="POST" action="{{ url_for('payments.mark_subscription_paid', sub_id=sub.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-outline-success btn-sm" title="Mark Paid & Advance Renewal">
+                    <i class="bi bi-check2-circle"></i> Paid
+                  </button>
+                </form>
+                <form method="POST" action="{{ url_for('subscriptions.mark_used', sub_id=sub.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-outline-info btn-sm" title="Log usage today">
+                    <i class="bi bi-hand-thumbs-up"></i>
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+            <div class="d-flex gap-1">
+              <a href="{{ url_for('subscriptions.edit_subscription', sub_id=sub.id) }}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-pencil"></i> Edit
+              </a>
+              <form method="POST" action="{{ url_for('subscriptions.delete_subscription', sub_id=sub.id) }}"
+                    data-confirm="Delete '{{ sub.service_name }}' and its payment/reminder history?"
+                    data-confirm-title="Delete Subscription"
+                    data-confirm-btn-text="Delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="sp-card p-5 text-center">
+    <i class="bi bi-inbox fs-1 text-muted d-block mb-2"></i>
+    <h5 class="fw-bold">No Subscriptions Found</h5>
+    <p class="text-muted mb-3">Try clearing your filters or add a new recurring service.</p>
+    <a href="{{ url_for('subscriptions.add_subscription') }}" class="btn btn-primary rounded-pill px-4">Add Subscription</a>
+  </div>
+{% endif %}
+{% endblock %}

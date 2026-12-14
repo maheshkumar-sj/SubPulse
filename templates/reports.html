@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Reports & Exports — SubPulse{% endblock %}
+{% block page_heading %}Expense Reports & Exports{% endblock %}
+{% block page_subheading %}Generate monthly or yearly statements and export CSV / PDF reports{% endblock %}
+
+{% block content %}
+{% set curr = current_user.currency_symbol %}
+
+<!-- Filters & Export Actions -->
+<div class="sp-card p-4 mb-4">
+  <form method="GET" action="{{ url_for('analytics.reports_page') }}" class="row g-3 align-items-end">
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Report Type</label>
+      <select class="form-select" name="report_type">
+        <option value="monthly" {% if filters.report_type == 'monthly' %}selected{% endif %}>Monthly Report</option>
+        <option value="yearly" {% if filters.report_type == 'yearly' %}selected{% endif %}>Yearly Report</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Category</label>
+      <select class="form-select" name="category_id">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if filters.category_id == cat.id|string %}selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Start Date</label>
+      <input type="date" class="form-control" name="start_date" value="{{ filters.start_date }}">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">End Date</label>
+      <input type="date" class="form-control" name="end_date" value="{{ filters.end_date }}">
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-primary flex-fill"><i class="bi bi-funnel me-1"></i>Generate</button>
+      <a href="{{ url_for('analytics.reports_page') }}" class="btn btn-outline-secondary">Reset</a>
+    </div>
+  </form>
+
+  <hr class="my-3">
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('analytics.export_pdf', report_type=filters.report_type, category_id=filters.category_id, start_date=filters.start_date, end_date=filters.end_date) }}" class="btn btn-danger rounded-pill px-4">
+      <i class="bi bi-file-earmark-pdf me-1"></i> Download PDF Expense Report
+    </a>
+    <a href="{{ url_for('analytics.export_csv', scope='subscriptions', category_id=filters.category_id, start_date=filters.start_date, end_date=filters.end_date) }}" class="btn btn-success rounded-pill px-4">
+      <i class="bi bi-filetype-csv me-1"></i> Export Subscriptions CSV
+    </a>
+    <a href="{{ url_for('analytics.export_csv', scope='payments', category_id=filters.category_id, start_date=filters.start_date, end_date=filters.end_date) }}" class="btn btn-outline-success rounded-pill px-4">
+      <i class="bi bi-filetype-csv me-1"></i> Export Payments CSV
+    </a>
+  </div>
+</div>
+
+<!-- Summary Metrics -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="sp-card kpi-card">
+      <div class="kpi-label">Active Subscriptions</div>
+      <div class="kpi-value mt-1">{{ metrics.active_count }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="sp-card kpi-card">
+      <div class="kpi-label">Monthly Commitment</div>
+      <div class="kpi-value mt-1">{{ curr }}{{ "{:,.2f}".format(metrics.total_monthly) }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="sp-card kpi-card">
+      <div class="kpi-label">Yearly Projection</div>
+      <div class="kpi-value mt-1">{{ curr }}{{ "{:,.2f}".format(metrics.total_yearly) }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="sp-card kpi-card">
+      <div class="kpi-label">Actual Paid (Selected Period)</div>
+      <div class="kpi-value text-success mt-1">{{ curr }}{{ "{:,.2f}".format(paid_in_period) }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Report Table -->
+<div class="sp-card p-4 mb-4">
+  <h6 class="fw-bold mb-3">Annualized Subscription Cost Report</h6>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Service</th>
+          <th>Category</th>
+          <th>Billing</th>
+          <th>Plan Amount</th>
+          <th>Monthly Eq.</th>
+          <th>Yearly Eq.</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in subscriptions %}
+          <tr>
+            <td class="fw-semibold">{{ s.service_name }}</td>
+            <td>{{ s.category.name }}</td>
+            <td>{{ s.billing_frequency }}</td>
+            <td>{{ curr }}{{ "{:,.2f}".format(s.amount) }}</td>
+            <td>{{ curr }}{{ "{:,.2f}".format(s.monthly_cost) }}</td>
+            <td class="fw-bold">{{ curr }}{{ "{:,.2f}".format(s.yearly_cost) }}</td>
+            <td><span class="badge bg-soft-{{ 'success' if s.status == 'Active' else 'secondary' }}">{{ s.status }}</span></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No subscriptions match the selected filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

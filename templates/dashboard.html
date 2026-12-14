@@ -1,0 +1,333 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — SubPulse{% endblock %}
+{% block page_heading %}Welcome back, {{ current_user.full_name.split(' ')[0] }}{% endblock %}
+{% block page_subheading %}Real-time overview of your active subscriptions, commitments & upcoming bills{% endblock %}
+
+{% block content %}
+{% set curr = current_user.currency_symbol %}
+
+<!-- 8 Required KPI Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="sp-card sp-card-hover kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Active Subscriptions</div>
+          <div class="kpi-value mt-1">{{ metrics.active_count }}</div>
+          <small class="text-muted">of {{ metrics.total_count }} total tracked</small>
+        </div>
+        <div class="kpi-icon bg-soft-primary"><i class="bi bi-layers-fill"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="sp-card sp-card-hover kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Monthly Expense</div>
+          <div class="kpi-value mt-1">{{ curr }}{{ "{:,.2f}".format(metrics.total_monthly) }}</div>
+          <small class="text-muted">Normalized monthly run-rate</small>
+        </div>
+        <div class="kpi-icon bg-soft-success"><i class="bi bi-calendar-month"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="sp-card sp-card-hover kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Yearly Expense</div>
+          <div class="kpi-value mt-1">{{ curr }}{{ "{:,.2f}".format(metrics.total_yearly) }}</div>
+          <small class="text-muted">Projected 12-month cost</small>
+        </div>
+        <div class="kpi-icon bg-soft-info"><i class="bi bi-graph-up-arrow"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="sp-card sp-card-hover kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Upcoming (14 Days)</div>
+          <div class="kpi-value mt-1">{{ metrics.upcoming_count }}</div>
+          <small class="text-muted">Due or overdue soon</small>
+        </div>
+        <div class="kpi-icon bg-soft-warning"><i class="bi bi-clock-history"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="sp-card sp-card-hover kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Avg Monthly / Sub</div>
+          <div class="kpi-value mt-1">{{ curr }}{{ "{:,.2f}".format(metrics.avg_monthly) }}</div>
+          <small class="text-muted">Per active plan</small>
+        </div>
+        <div class="kpi-icon bg-soft-primary"><i class="bi bi-calculator"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="sp-card sp-card-hover kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Most Expensive</div>
+          {% if metrics.most_expensive %}
+            <div class="kpi-value mt-1 fs-5">{{ metrics.most_expensive.service_name }}</div>
+            <small class="text-danger fw-semibold">{{ curr }}{{ "{:,.2f}".format(metrics.most_expensive.monthly_cost) }}/mo</small>
+          {% else %}
+            <div class="kpi-value mt-1 fs-5">—</div>
+            <small class="text-muted">No active plans</small>
+          {% endif %}
+        </div>
+        <div class="kpi-icon bg-soft-danger"><i class="bi bi-gem"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="sp-card sp-card-hover kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Expired Plans</div>
+          <div class="kpi-value mt-1">{{ metrics.expired_count }}</div>
+          <small class="text-muted">Historical ended plans</small>
+        </div>
+        <div class="kpi-icon bg-soft-secondary"><i class="bi bi-hourglass-bottom"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="sp-card sp-card-hover kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Cancelled Plans</div>
+          <div class="kpi-value mt-1">{{ metrics.cancelled_count }}</div>
+          <small class="text-muted">Stopped recurring bills</small>
+        </div>
+        <div class="kpi-icon bg-soft-danger"><i class="bi bi-x-circle"></i></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Budget Progress + Alerts + Quick Actions -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="sp-card p-4 h-100">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+          <h6 class="fw-bold mb-0">Monthly Budget & Spend Health</h6>
+          <small class="text-muted">Comparing active monthly commitment against your target budget</small>
+        </div>
+        <a href="{{ url_for('analytics.analytics_page') }}" class="btn btn-outline-primary btn-sm rounded-pill">
+          Full Analytics <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+
+      {% set pct = insights.budget_pct if insights.budget_pct <= 100 else 100 %}
+      {% set bar_color = 'bg-success' if insights.budget_pct <= 75 else ('bg-warning' if insights.budget_pct <= 100 else 'bg-danger') %}
+      <div class="d-flex justify-content-between small fw-semibold mb-1">
+        <span>Committed: {{ curr }}{{ "{:,.2f}".format(insights.total_monthly_commitment) }}</span>
+        <span>Budget: {{ curr }}{{ "{:,.2f}".format(insights.monthly_budget) }} ({{ insights.budget_pct }}%)</span>
+      </div>
+      <div class="progress mb-3" style="height: 12px; border-radius: 999px;">
+        <div class="progress-bar {{ bar_color }}" style="width: {{ pct }}%;"></div>
+      </div>
+
+      <div class="row g-3 mt-1">
+        <div class="col-md-4">
+          <div class="p-3 rounded-3" style="background: var(--sp-surface-alt);">
+            <small class="text-muted d-block">Paid This Month</small>
+            <span class="fw-bold fs-5">{{ curr }}{{ "{:,.2f}".format(insights.current_month_paid) }}</span>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="p-3 rounded-3" style="background: var(--sp-surface-alt);">
+            <small class="text-muted d-block">Paid Last Month</small>
+            <span class="fw-bold fs-5">{{ curr }}{{ "{:,.2f}".format(insights.prev_month_paid) }}</span>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="p-3 rounded-3" style="background: var(--sp-surface-alt);">
+            <small class="text-muted d-block">Potential Unused Savings</small>
+            <span class="fw-bold fs-5 text-success">{{ curr }}{{ "{:,.2f}".format(insights.potential_unused_monthly) }}/mo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4" style="height: 220px;">
+        <canvas id="dashboardCategoryChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="sp-card p-4 h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-bell-fill text-warning me-2"></i>Active Reminders</h6>
+        <a href="{{ url_for('reminders.list_reminders') }}" class="small text-decoration-none">View all</a>
+      </div>
+
+      {% if unread_reminders %}
+        <div class="d-flex flex-column gap-2 flex-grow-1">
+          {% for rem in unread_reminders %}
+            <div class="p-3 rounded-3 border-start border-4 border-{{ rem.severity_class }}" style="background: var(--sp-surface-alt);">
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <div class="fw-semibold small">{{ rem.title }}</div>
+                <form method="POST" action="{{ url_for('reminders.mark_read', reminder_id=rem.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-link btn-sm p-0 text-muted" title="Mark read"><i class="bi bi-check2-all"></i></button>
+                </form>
+              </div>
+              <div class="text-muted" style="font-size: 0.78rem;">{{ rem.message }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center text-muted my-auto py-4">
+          <i class="bi bi-check-circle fs-2 text-success d-block mb-2"></i>
+          No unread payment alerts right now.
+        </div>
+      {% endif %}
+
+      <div class="mt-3 pt-3 border-top d-grid gap-2">
+        <a href="{{ url_for('subscriptions.add_subscription') }}" class="btn btn-primary rounded-pill btn-sm">
+          <i class="bi bi-plus-lg me-1"></i> Add Subscription
+        </a>
+        <a href="{{ url_for('analytics.reports_page') }}" class="btn btn-outline-secondary rounded-pill btn-sm">
+          <i class="bi bi-download me-1"></i> Export Monthly Report
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Upcoming Renewals & Recent Transactions -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="sp-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Upcoming Renewals</h6>
+        <a href="{{ url_for('payments.upcoming_payments') }}" class="small text-decoration-none">Manage schedule</a>
+      </div>
+      {% if upcoming_renewals %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th>Due Date</th>
+                <th>Amount</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for sub in upcoming_renewals %}
+                <tr>
+                  <td>
+                    <div class="fw-semibold">{{ sub.service_name }}</div>
+                    <small class="text-muted">{{ sub.category.name }} · {{ sub.billing_frequency }}</small>
+                  </td>
+                  <td>
+                    <div>{{ sub.next_payment_date.strftime('%d %b %Y') }}</div>
+                    <span class="badge bg-soft-{{ sub.due_badge.class }}">{{ sub.due_badge.label }}</span>
+                  </td>
+                  <td class="fw-semibold">{{ curr }}{{ "{:,.2f}".format(sub.amount) }}</td>
+                  <td class="text-end">
+                    <form method="POST" action="{{ url_for('payments.mark_subscription_paid', sub_id=sub.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-outline-success btn-sm rounded-pill">
+                        <i class="bi bi-check2"></i> Mark Paid
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">No renewals scheduled in the next 14 days.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sp-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Recent Transactions</h6>
+        <a href="{{ url_for('payments.payment_history') }}" class="small text-decoration-none">Full history</a>
+      </div>
+      {% if recent_transactions %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th>Date</th>
+                <th>Amount</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for pay in recent_transactions %}
+                <tr>
+                  <td>
+                    <div class="fw-semibold">{{ pay.subscription.service_name if pay.subscription else 'N/A' }}</div>
+                    <small class="text-muted">{{ pay.payment_method }}</small>
+                  </td>
+                  <td>{{ pay.payment_date.strftime('%d %b %Y') }}</td>
+                  <td class="fw-semibold">{{ curr }}{{ "{:,.2f}".format(pay.amount) }}</td>
+                  <td>
+                    {% set pcls = 'success' if pay.payment_status == 'Paid' else ('warning' if pay.payment_status == 'Pending' else 'danger') %}
+                    <span class="badge bg-soft-{{ pcls }}">{{ pay.payment_status }}</span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">No transactions recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const ctx = document.getElementById("dashboardCategoryChart");
+  if (!ctx || typeof Chart === "undefined") return;
+  const labels = {{ cat_totals.keys() | list | tojson }};
+  const values = {{ cat_totals.values() | list | tojson }};
+  new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: labels.length ? labels : ["No Data"],
+      datasets: [{
+        label: "Monthly Cost by Category ({{ curr }})",
+        data: values.length ? values : [0],
+        backgroundColor: ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#3b82f6", "#64748b"],
+        borderRadius: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+});
+</script>
+{% endblock %}

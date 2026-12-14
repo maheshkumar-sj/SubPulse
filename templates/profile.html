@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Profile & Settings — SubPulse{% endblock %}
+{% block page_heading %}Profile & Preferences{% endblock %}
+{% block page_subheading %}Manage your account details, password, budget threshold & reminder preferences{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="sp-card p-4 mb-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-person-badge text-primary me-2"></i>Account Details</h6>
+      <form method="POST" action="{{ url_for('auth.profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="update_profile">
+        <div class="mb-3">
+          <label class="form-label fw-medium">Full Name</label>
+          <input type="text" class="form-control" name="full_name" value="{{ current_user.full_name }}" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-medium">Email Address</label>
+          <input type="email" class="form-control" value="{{ current_user.email }}" disabled>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-medium">Phone (Optional)</label>
+          <input type="text" class="form-control" name="phone" value="{{ current_user.phone or '' }}">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-medium">Bio / Notes</label>
+          <textarea class="form-control" name="bio" rows="2">{{ current_user.bio or '' }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary rounded-pill px-4">Update Profile</button>
+      </form>
+    </div>
+
+    <div class="sp-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-key text-warning me-2"></i>Change Password</h6>
+      <form method="POST" action="{{ url_for('auth.profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="change_password">
+        <div class="mb-3">
+          <label class="form-label fw-medium">Current Password</label>
+          <input type="password" class="form-control" name="current_password" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-medium">New Password</label>
+          <input type="password" class="form-control" name="new_password" minlength="6" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-medium">Confirm New Password</label>
+          <input type="password" class="form-control" name="confirm_password" minlength="6" required>
+        </div>
+        <button type="submit" class="btn btn-outline-primary rounded-pill px-4">Change Password</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sp-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-sliders text-info me-2"></i>Budget, Theme & Reminder Settings</h6>
+      {% set s = current_user.settings %}
+      <form method="POST" action="{{ url_for('auth.profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="update_preferences">
+
+        <div class="row g-3 mb-3">
+          <div class="col-6">
+            <label class="form-label fw-medium">Currency Symbol</label>
+            <select class="form-select" name="currency_symbol">
+              {% for sym in ['₹', '$', '€', '£'] %}
+                <option value="{{ sym }}" {% if s and s.currency_symbol == sym %}selected{% endif %}>{{ sym }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-medium">Appearance Theme</label>
+            <select class="form-select" name="theme">
+              <option value="light" {% if s and s.theme == 'light' %}selected{% endif %}>Light Mode</option>
+              <option value="dark" {% if s and s.theme == 'dark' %}selected{% endif %}>Dark Mode</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <label class="form-label fw-medium">Monthly Subscription Budget ({{ s.currency_symbol if s else '₹' }})</label>
+          <input type="number" step="0.01" min="0" class="form-control" name="monthly_budget" value="{{ s.monthly_budget if s else 5000 }}">
+        </div>
+
+        <h6 class="small fw-bold text-uppercase text-muted mb-2">Reminder Schedule Windows</h6>
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" name="remind_7_days" id="r7" {% if not s or s.remind_7_days %}checked{% endif %}>
+          <label class="form-check-label" for="r7">7-day advance reminders</label>
+        </div>
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" name="remind_3_days" id="r3" {% if not s or s.remind_3_days %}checked{% endif %}>
+          <label class="form-check-label" for="r3">3-day advance reminders</label>
+        </div>
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" name="remind_1_day" id="r1" {% if not s or s.remind_1_day %}checked{% endif %}>
+          <label class="form-check-label" for="r1">1-day advance reminders</label>
+        </div>
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" name="remind_due_today" id="r0" {% if not s or s.remind_due_today %}checked{% endif %}>
+          <label class="form-check-label" for="r0">Payment due today alerts</label>
+        </div>
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" name="remind_overdue" id="rov" {% if not s or s.remind_overdue %}checked{% endif %}>
+          <label class="form-check-label" for="rov">Overdue payment notifications</label>
+        </div>
+
+        <div class="form-check form-switch mb-4 pt-2 border-top">
+          <input class="form-check-input" type="checkbox" name="email_reminders_enabled" id="remEmail" {% if s and s.email_reminders_enabled %}checked{% endif %}>
+          <label class="form-check-label" for="remEmail">Send optional SMTP email alerts (only active when SMTP server is configured in .env)</label>
+        </div>
+
+        <button type="submit" class="btn btn-primary rounded-pill px-4">Save Preferences</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

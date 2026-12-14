@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Admin Console — SubPulse{% endblock %}
+{% block page_heading %}Administrator Console{% endblock %}
+{% block page_subheading %}System-level statistics, user management, categories & application settings{% endblock %}
+
+{% block content %}
+<div class="alert alert-info d-flex align-items-center gap-2 mb-4">
+  <i class="bi bi-shield-check fs-5"></i>
+  <div class="small">
+    <strong>Privacy Safeguard Active:</strong> Admin analytics display aggregate system metrics and account status only. Private user payment records and transaction notes are isolated per user.
+  </div>
+</div>
+
+<!-- System KPIs -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="sp-card kpi-card">
+      <div class="kpi-label">Registered Users</div>
+      <div class="kpi-value mt-1">{{ stats.total_users }}</div>
+      <small class="text-muted">{{ stats.active_users }} active · {{ stats.recently_active_users }} seen in 7d</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="sp-card kpi-card">
+      <div class="kpi-label">Active Subscriptions</div>
+      <div class="kpi-value mt-1">{{ stats.active_subscriptions }}</div>
+      <small class="text-muted">of {{ stats.total_subscriptions }} total records</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="sp-card kpi-card">
+      <div class="kpi-label">Platform Monthly Volume</div>
+      <div class="kpi-value mt-1">₹{{ "{:,.2f}".format(stats.platform_monthly_volume) }}</div>
+      <small class="text-muted">Aggregate recurring run-rate</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="sp-card kpi-card">
+      <div class="kpi-label">System Reminders Logged</div>
+      <div class="kpi-value mt-1">{{ stats.total_reminders }}</div>
+      <small class="text-muted">Automated APScheduler alerts</small>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Registered Users Table -->
+  <div class="col-lg-7">
+    <div class="sp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Registered Users</h6>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Role</th>
+              <th>Subscriptions</th>
+              <th>Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ u.full_name }}</div>
+                  <small class="text-muted">{{ u.email }}</small>
+                </td>
+                <td><span class="badge bg-soft-{{ 'primary' if u.is_admin else 'secondary' }}">{{ u.role|title }}</span></td>
+                <td>{{ user_sub_counts.get(u.id, 0) }}</td>
+                <td>
+                  <span class="badge bg-soft-{{ 'success' if u.is_active_account else 'danger' }}">
+                    {{ 'Active' if u.is_active_account else 'Suspended' }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  {% if u.id != current_user.id %}
+                    <form method="POST" action="{{ url_for('admin.toggle_user_status', user_id=u.id) }}"
+                          data-confirm="{{ 'Suspend' if u.is_active_account else 'Activate' }} account {{ u.email }}?"
+                          data-confirm-title="Update Account Status"
+                          data-confirm-btn-text="Confirm"
+                          data-confirm-btn-class="{{ 'btn-warning' if u.is_active_account else 'btn-success' }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-sm btn-outline-{{ 'warning' if u.is_active_account else 'success' }} rounded-pill">
+                        {{ 'Suspend' if u.is_active_account else 'Activate' }}
+                      </button>
+                    </form>
+                  {% else %}
+                    <span class="small text-muted">Current Admin</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category Management -->
+  <div class="col-lg-5">
+    <div class="sp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Manage Subscription Categories</h6>
+      <form method="POST" action="{{ url_for('admin.add_category') }}" class="row g-2 mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-5">
+          <input type="text" class="form-control form-control-sm" name="name" placeholder="New category" required>
+        </div>
+        <div class="col-3">
+          <input type="text" class="form-control form-control-sm" name="icon" value="bi-tag" placeholder="bi-tag">
+        </div>
+        <div class="col-2">
+          <input type="color" class="form-control form-control-sm form-control-color w-100" name="color" value="#6366f1">
+        </div>
+        <div class="col-2 d-grid">
+          <button type="submit" class="btn btn-primary btn-sm">Add</button>
+        </div>
+      </form>
+
+      <div style="max-height: 290px; overflow-y: auto;">
+        <ul class="list-group list-group-flush">
+          {% for item in category_stats %}
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <div class="d-flex align-items-center gap-2">
+                <span class="badge rounded-pill" style="background: {{ item.category.color }};">
+                  <i class="bi {{ item.category.icon }}"></i>
+                </span>
+                <div>
+                  <div class="fw-semibold small">{{ item.category.name }}</div>
+                  <small class="text-muted">{{ item.active_count }} active / {{ item.total_count }} total</small>
+                </div>
+              </div>
+              {% if not item.category.is_system and item.total_count == 0 %}
+                <form method="POST" action="{{ url_for('admin.delete_category', cat_id=item.category.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+                </form>
+              {% else %}
+                <span class="badge bg-soft-secondary">{{ 'System' if item.category.is_system else 'In Use' }}</span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Application Settings -->
+<div class="sp-card p-4">
+  <h6 class="fw-bold mb-3">Application Settings</h6>
+  <form method="POST" action="{{ url_for('admin.update_app_settings') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+      {% for st in app_settings %}
+        <div class="col-md-6">
+          <label class="form-label fw-medium small">{{ st.key }}</label>
+          <input type="text" class="form-control" name="setting_{{ st.key }}" value="{{ st.value }}">
+          {% if st.description %}<small class="text-muted">{{ st.description }}</small>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <button type="submit" class="btn btn-primary rounded-pill px-4 mt-3">Save Application Settings</button>
+  </form>
+</div>
+{% endblock %}

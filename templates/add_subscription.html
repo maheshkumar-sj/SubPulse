@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Add Subscription — SubPulse{% endblock %}
+{% block page_heading %}Add Subscription{% endblock %}
+{% block page_subheading %}Create a new recurring payment and auto-calculate monthly & annual cost{% endblock %}
+
+{% block content %}
+{% set curr = current_user.currency_symbol %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="sp-card p-4">
+      <form method="POST" action="{{ url_for('subscriptions.add_subscription') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-medium">Service Name *</label>
+            <input type="text" class="form-control" name="service_name" value="{{ form_data.get('service_name', '') }}" placeholder="e.g. Netflix, Spotify, Google One" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-medium">Category *</label>
+            <select class="form-select" name="category_id" required>
+              <option value="">Select Category</option>
+              {% for cat in categories %}
+                <option value="{{ cat.id }}" {% if form_data.get('category_id') == cat.id|string %}selected{% endif %}>{{ cat.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Amount ({{ curr }}) *</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="subAmountInput" data-currency="{{ curr }}" name="amount" value="{{ form_data.get('amount', '') }}" placeholder="199.00" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Billing Frequency *</label>
+            <select class="form-select" id="subFrequencySelect" name="billing_frequency" required>
+              {% for fr in frequencies %}
+                <option value="{{ fr }}" {% if form_data.get('billing_frequency', 'Monthly') == fr %}selected{% endif %}>{{ fr }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Payment Method</label>
+            <select class="form-select" name="payment_method">
+              {% for pm in payment_methods %}
+                <option value="{{ pm }}" {% if form_data.get('payment_method', 'UPI') == pm %}selected{% endif %}>{{ pm }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Start Date *</label>
+            <input type="date" class="form-control" name="start_date" value="{{ form_data.get('start_date', today) }}" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Next Payment Date</label>
+            <input type="date" class="form-control" name="next_payment_date" value="{{ form_data.get('next_payment_date', '') }}">
+            <small class="text-muted">Auto-calculated if left blank</small>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Status</label>
+            <select class="form-select" name="status">
+              {% for st in statuses %}
+                <option value="{{ st }}" {% if form_data.get('status', 'Active') == st %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Usage Frequency</label>
+            <select class="form-select" name="usage_frequency">
+              {% for u in usage_levels %}
+                <option value="{{ u }}" {% if form_data.get('usage_frequency', 'Weekly') == u %}selected{% endif %}>{{ u }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Last Used Date</label>
+            <input type="date" class="form-control" name="last_used_date" value="{{ form_data.get('last_used_date', today) }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-medium">Logo Icon / URL (Optional)</label>
+            <input type="text" class="form-control" name="service_logo" value="{{ form_data.get('service_logo', '') }}" placeholder="bi-film or https://...">
+          </div>
+
+          <div class="col-12">
+            <label class="form-label fw-medium">Notes</label>
+            <textarea class="form-control" name="notes" rows="2" placeholder="Plan tier, shared members, or cancellation terms...">{{ form_data.get('notes', '') }}</textarea>
+          </div>
+
+          <div class="col-12">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="record_initial_payment" id="recordInitPay" checked>
+              <label class="form-check-label" for="recordInitPay">Record initial payment in Payment History</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary rounded-pill px-4">
+            <i class="bi bi-check2-circle me-1"></i> Save Subscription
+          </button>
+          <a href="{{ url_for('subscriptions.list_subscriptions') }}" class="btn btn-outline-secondary rounded-pill px-4">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="sp-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-calculator text-primary me-2"></i>Live Cost Projection</h6>
+      <div class="p-3 rounded-3 mb-3" style="background: var(--sp-surface-alt);">
+        <small class="text-muted d-block">Normalized Monthly Cost</small>
+        <div class="fs-3 fw-bold text-primary" id="previewMonthlyCost">{{ curr }}0.00</div>
+      </div>
+      <div class="p-3 rounded-3 mb-3" style="background: var(--sp-surface-alt);">
+        <small class="text-muted d-block">Normalized Yearly Cost</small>
+        <div class="fs-3 fw-bold text-success" id="previewYearlyCost">{{ curr }}0.00</div>
+      </div>
+      <p class="small text-muted mb-0">
+        SubPulse automatically normalizes Daily (×365/12), Weekly (×52/12), Quarterly (÷3), Half-yearly (÷6), and Yearly (÷12) plans so your budget stays accurate.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
